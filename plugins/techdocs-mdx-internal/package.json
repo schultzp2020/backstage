@@ -1,0 +1,48 @@
+{
+  "name": "@internal/techdocs-mdx",
+  "version": "0.0.1-next.0",
+  "backstage": {
+    "role": "node-library",
+    "inline": true
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "plugins/techdocs-mdx-internal"
+  },
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@backstage/backend-plugin-api": "workspace:^",
+    "@backstage/config": "workspace:^",
+    "@backstage/plugin-techdocs-node": "workspace:^",
+    "@mdx-js/mdx": "^3.1.0",
+    "fs-extra": "^11.0.0",
+    "github-slugger": "^2.0.0",
+    "highlight.js": "^11.11.1",
+    "htmlparser2": "^6.1.0",
+    "js-yaml": "^5.0.0",
+    "mermaid": "^10.9.3"
+  },
+  "peerDependencies": {
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2"
+  },
+  "devDependencies": {
+    "@backstage/backend-test-utils": "workspace:^",
+    "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0"
+  }
+}

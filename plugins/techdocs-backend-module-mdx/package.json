@@ -1,0 +1,68 @@
+{
+  "name": "@backstage/plugin-techdocs-backend-module-mdx",
+  "version": "0.1.0",
+  "description": "A module for the TechDocs backend that adds MDX as a documentation engine",
+  "backstage": {
+    "role": "backend-plugin-module",
+    "pluginId": "techdocs",
+    "pluginPackage": "@backstage/plugin-techdocs-backend"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://backstage.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/backstage/backstage",
+    "directory": "plugins/techdocs-backend-module-mdx"
+  },
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "package.json": [
+        "package.json"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "config.d.ts"
+  ],
+  "scripts": {
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack",
+    "start": "backstage-cli package start",
+    "test": "backstage-cli package test"
+  },
+  "dependencies": {
+    "@backstage/backend-plugin-api": "workspace:^",
+    "@backstage/config": "workspace:^",
+    "@backstage/plugin-techdocs-node": "workspace:^",
+    "@mdx-js/mdx": "^3.1.0",
+    "fs-extra": "^11.0.0",
+    "github-slugger": "^2.0.0",
+    "highlight.js": "^11.11.1",
+    "htmlparser2": "^6.1.0",
+    "js-yaml": "^5.0.0",
+    "mermaid": "^10.9.3",
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2"
+  },
+  "devDependencies": {
+    "@backstage/backend-test-utils": "workspace:^",
+    "@backstage/cli": "workspace:^",
+    "@types/fs-extra": "^11.0.0",
+    "@types/react": "*",
+    "@types/react-dom": "*"
+  },
+  "configSchema": "config.d.ts"
+}

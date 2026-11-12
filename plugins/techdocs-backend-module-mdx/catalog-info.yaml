@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-plugin-techdocs-backend-module-mdx
+  title: '@backstage/plugin-techdocs-backend-module-mdx'
+  description: A module for the TechDocs backend that adds MDX as a documentation engine
+spec:
+  lifecycle: experimental
+  type: backstage-backend-plugin-module
+  owner: techdocs-maintainers
