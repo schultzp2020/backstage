@@ -155,6 +155,9 @@
 .root article aside:global(.techdocs-tip) {
   --callout-color: #00bfa5;
 }
+.root article aside:global(.techdocs-danger) {
+  --callout-color: #ff1744;
+}
 .root summary {
   cursor: pointer;
 }

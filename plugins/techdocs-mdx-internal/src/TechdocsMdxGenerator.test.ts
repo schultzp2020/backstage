@@ -38,6 +38,14 @@ describe('TechdocsMdxGenerator', () => {
       { logger },
     );
   }
+  function publishingGenerator(publishing: string, config: object = {}) {
+    return TechdocsMdxGenerator.fromConfig(
+      new ConfigReader({
+        techdocs: { generator: config, migration: { publishing } },
+      }),
+      { logger },
+    );
+  }
   function options() {
     return {
       inputDir: dir.resolve('input'),
@@ -166,6 +174,86 @@ describe('TechdocsMdxGenerator', () => {
     await expect(invalid.run(options())).rejects.toThrow(
       /techdocs\.generator\.runIn.*mdx.*local/i,
     );
+  });
+
+  it('publishes source only without evaluating repository code and records metadata', async () => {
+    const mdx =
+      'import Thing from "./missing.js"\n\n# Source\n\n{globalThis.shouldNeverRun = true}\n\n<Admonition title="Note">Text</Admonition>';
+    dir.setContent({
+      input: {
+        'mkdocs.yml': 'site_name: Source\n',
+        'mdx.components.js': 'throw new Error("must not execute");',
+        docs: { 'index.mdx': mdx },
+      },
+      output: { 'index.html': 'old', 'techdocs-mdx.css': 'old' },
+    } as any);
+    await publishingGenerator('source', {
+      runIn: 'docker',
+      mdx: { allowRepoComponents: true },
+    }).run(options());
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/allowRepoComponents.*source/i),
+    );
+    const manifest = await fs.readJson(
+      dir.resolve('output/_techdocs/source/manifest.json'),
+    );
+    expect(manifest).toMatchObject({
+      legacy: false,
+      pages: [{ path: 'index.mdx', format: 'mdx' }],
+    });
+    expect(
+      await fs.readJson(dir.resolve(`output/${manifest.pages[0].file}`)),
+    ).toEqual({ markdown: mdx });
+    expect(
+      await fs.readJson(dir.resolve('output/techdocs_metadata.json')),
+    ).toMatchObject({
+      source: true,
+      publishingMode: 'source',
+      etag: 'revision',
+    });
+    expect(await fs.pathExists(dir.resolve('output/index.html'))).toBe(false);
+    expect(await fs.pathExists(dir.resolve('output/techdocs-mdx.css'))).toBe(
+      false,
+    );
+    expect(
+      (await fs.readJson(dir.resolve('output/search/search_index.json')))
+        .docs[0].text,
+    ).toContain('Note');
+  });
+
+  it('captures dual source before legacy preprocessing and preserves static output and metadata', async () => {
+    dir.setContent({
+      input: {
+        'mkdocs.yml': 'site_name: Dual\n',
+        'README.md': '# Legacy copied from README',
+        docs: { 'guide.mdx': '# Guide' },
+      },
+    } as any);
+    await publishingGenerator('dual', {
+      mkdocs: { legacyCopyReadmeMdToIndexMd: true },
+    }).run(options());
+    const manifest = await fs.readJson(
+      dir.resolve('output/_techdocs/source/manifest.json'),
+    );
+    expect(manifest.legacy).toBe(true);
+    const home = manifest.pages.find((page: any) => page.route === '');
+    const envelope = await fs.readJson(dir.resolve(`output/${home.file}`));
+    expect(envelope.markdown).not.toContain('Legacy copied from README');
+    expect(envelope.markdown).toContain('guide.mdx');
+    expect(
+      await fs.readFile(dir.resolve('output/index.html'), 'utf8'),
+    ).toContain('Legacy copied from README');
+    expect(
+      await fs.readJson(dir.resolve('output/techdocs_metadata.json')),
+    ).toMatchObject({ source: true, publishingMode: 'dual', etag: 'revision' });
+    expect(
+      await fs.pathExists(dir.resolve('output/search/search_index.json')),
+    ).toBe(true);
+    expect(
+      await fs.pathExists(
+        dir.resolve('output/_techdocs/source/search_index.json'),
+      ),
+    ).toBe(true);
   });
 
   it('rejects empty nav and empty discovered sites without replacing output', async () => {

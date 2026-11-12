@@ -99,6 +99,100 @@ describe('source publication', () => {
         .docs[0].text,
     ).toContain('Welcome');
   });
+  it('publishes mixed Markdown and MDX pages using matching source envelopes and search headings', async () => {
+    await setup();
+    const mdx =
+      'import Thing from "./thing.js"\n\n# MDX Guide\n\n<Admonition title="Notice">Details</Admonition>\n\n## Topic\n\n## Topic';
+    await fs.outputFile(path.join(root, 'input/docs/guides/intro.MDX'), mdx);
+    await fs.writeFile(
+      path.join(root, 'input/docs/index.md'),
+      '# Home\n\nimport unsupported',
+    );
+    await fs.outputFile(
+      path.join(root, 'input/mkdocs.yml'),
+      'site_name: Example\nnav:\n  - Home: index.md\n  - Intro: guides/intro.MDX\n',
+    );
+    await generateTechDocsSource(options(), false);
+    const manifest = await fs.readJson(
+      path.join(root, 'output/_techdocs/source/manifest.json'),
+    );
+    expect(manifest.pages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'index.md',
+          route: '',
+          format: 'markdown',
+        }),
+        expect.objectContaining({
+          path: 'guides/intro.MDX',
+          route: 'guides/intro/',
+          format: 'mdx',
+          title: 'MDX Guide',
+        }),
+      ]),
+    );
+    expect(manifest.diagnostics).toContain(
+      'MDX imports and exports are unsupported and ignored in source rendering and search indexing: guides/intro.MDX',
+    );
+    expect(manifest.diagnostics).toContain(
+      'Review unsupported executable or generated content in index.md',
+    );
+    expect(manifest.diagnostics).not.toContain(
+      'Review unsupported executable or generated content in guides/intro.MDX',
+    );
+    const page = manifest.pages.find((p: any) => p.format === 'mdx');
+    expect(
+      await fs.readJson(path.join(options().outputDir, page.file)),
+    ).toEqual({ markdown: mdx });
+    expect(manifest.nav[1]).toEqual({
+      title: 'Intro',
+      path: 'guides/intro.MDX',
+    });
+    const search = (
+      await fs.readJson(path.join(root, 'output/search/search_index.json'))
+    ).docs;
+    expect(search).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          location: 'guides/intro/',
+          text: expect.stringContaining('Notice'),
+        }),
+        expect.objectContaining({ location: 'guides/intro/#topic' }),
+        expect.objectContaining({ location: 'guides/intro/#topic_1' }),
+      ]),
+    );
+    await fs.remove(path.join(root, 'input/docs/index.md'));
+    await fs.writeFile(
+      path.join(root, 'input/mkdocs.yml'),
+      'site_name: Example\n',
+    );
+    await generateTechDocsSource(options(), false);
+    const onlyMdx = await fs.readJson(
+      path.join(root, 'output/_techdocs/source/manifest.json'),
+    );
+    expect(onlyMdx.pages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'index.md', format: 'markdown' }),
+        expect.objectContaining({ path: 'guides/intro.MDX', format: 'mdx' }),
+      ]),
+    );
+    await fs.outputFile(
+      path.join(root, 'input/docs/guides/intro.md'),
+      '# Collision',
+    );
+    await expect(generateTechDocsSource(options(), false)).rejects.toThrow(
+      'Duplicate documentation route',
+    );
+    await fs.remove(path.join(root, 'input/docs/guides/intro.md'));
+    await fs.writeFile(
+      path.join(root, 'input/docs/guides/intro.MDX'),
+      'a'.repeat(1_000_001),
+    );
+    await expect(generateTechDocsSource(options(), false)).rejects.toThrow(
+      /exceeds 1 MB/,
+    );
+  });
+
   it('rejects traversal, symlinks, unknown settings and unsafe YAML before calling the legacy generator', async () => {
     await setup();
     const sourceMode = new ConfigReader({

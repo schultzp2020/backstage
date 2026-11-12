@@ -23,8 +23,12 @@ import {
 } from '@backstage/test-utils';
 import { configApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { techdocsStorageApiRef } from '@backstage/plugin-techdocs-react';
-import { TechDocsSourceManifest } from '@backstage/plugin-techdocs-common/alpha';
 import {
+  TechDocsMarkdownNode,
+  TechDocsSourceManifest,
+} from '@backstage/plugin-techdocs-common/alpha';
+import {
+  TechDocsMarkdownAddon,
   techdocsMarkdownAddonsApiRef,
   useTechDocsDocument,
   useTechDocsSelection,
@@ -48,7 +52,21 @@ jest.mock('@backstage/plugin-techdocs-react', () => ({
     };
   },
 }));
+jest.mock('./MermaidBlock', () => ({
+  __esModule: true,
+  default: ({ code }: { code: string }) => <pre>Mermaid: {code}</pre>,
+}));
 const file = `_techdocs/source/files/${'a'.repeat(64)}.json`;
+const mdxHash = 'b'.repeat(64);
+const notesHash = 'c'.repeat(64);
+const logoHash = 'd'.repeat(64);
+const mdxFile = `_techdocs/source/files/${mdxHash}.json`;
+const notesFile = `_techdocs/source/files/${notesHash}.json`;
+const logoFile = `_techdocs/source/files/${logoHash}.json`;
+const hashOf = (url: string) => /files\/([a-f0-9]{64})\.json$/.exec(url)?.[1];
+const defaultAddon: TechDocsMarkdownAddon = {
+  slots: [{ location: 'after-content', component: Addon }],
+};
 const manifest: TechDocsSourceManifest = {
   version: 1,
   available: true,
@@ -85,11 +103,23 @@ async function renderReader(
   preview = '',
   artifact?: (url: string) => Response | undefined,
   builder = 'external',
+  options: {
+    artifacts?: Record<string, unknown>;
+    addons?: TechDocsMarkdownAddon[];
+  } = {},
 ) {
   const fetch = jest.fn(async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input);
     const override = artifact?.(url);
     if (override) return override;
+    const artifactValue = options.artifacts?.[hashOf(url) ?? ''];
+    if (artifactValue !== undefined)
+      return {
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+        text: async () => JSON.stringify(artifactValue),
+      } as Response;
     if (url.endsWith('manifest.json'))
       return {
         status: publication === undefined ? 404 : 200,
@@ -133,15 +163,7 @@ async function renderReader(
         ],
         [
           techdocsMarkdownAddonsApiRef,
-          {
-            getAddons: () => [
-              {
-                slots: [
-                  { location: 'after-content' as const, component: Addon },
-                ],
-              },
-            ],
-          },
+          { getAddons: () => options.addons ?? [defaultAddon] },
         ],
       ]}
     >
@@ -295,5 +317,235 @@ describe('Markdown reader migration', () => {
       (await screen.findAllByText(/Invalid input/)).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText('Legacy reader')).not.toBeInTheDocument();
+  });
+  it('renders MDX pages through the existing reader pipeline', async () => {
+    const mdx = [
+      '# Home',
+      '',
+      '<Admonition type="warning" title="Careful">',
+      '',
+      'Beware of the tiger.',
+      '',
+      '</Admonition>',
+      '',
+      '<Tabs>',
+      '<TabItem label="First">First body</TabItem>',
+      '<TabItem label="Second">Second body</TabItem>',
+      '</Tabs>',
+      '',
+      '## Section',
+      '',
+      '```ts',
+      'const answer = 42;',
+      '```',
+      '',
+      '```mermaid',
+      'graph TD; A-->B;',
+      '```',
+      '',
+      '<a href="index.md">Home link</a> <img src="logo.png" alt="Logo" width="20" />',
+    ].join('\n');
+    const published: TechDocsSourceManifest = {
+      ...manifest,
+      pages: [
+        {
+          path: 'index.md',
+          route: '',
+          title: 'Home',
+          file: mdxFile,
+          format: 'mdx',
+        },
+      ],
+      assets: [{ path: 'logo.png', file: logoFile }],
+    };
+    await renderReader(
+      'prefer-source',
+      published,
+      '?techdocs-preview=source',
+      undefined,
+      'external',
+      {
+        artifacts: {
+          [mdxHash]: { markdown: mdx },
+          [logoHash]: {
+            data: 'iVBORw0KGgo=',
+            extension: 'png',
+          },
+        },
+      },
+    );
+    const aside = await screen.findByText('Beware of the tiger.');
+    const callout = aside.closest('aside');
+    expect(callout).toHaveClass('techdocs-warning');
+    expect(
+      within(callout as HTMLElement).getByText('Careful'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Mermaid: graph TD; A-->B;'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('article pre code')?.textContent).toContain(
+      'const answer = 42;',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Copy code' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Second' }));
+    expect(screen.getByRole('tab', { name: 'Second' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: 'First' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(screen.getByRole('link', { name: 'Home link' })).toHaveAttribute(
+      'href',
+      '/docs/?techdocs-preview=source',
+    );
+    const logo = await screen.findByRole('img', { name: 'Logo' });
+    expect(logo).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+    expect(logo).toHaveAttribute('width', '20');
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'On this page' }),
+      ).getByRole('link', { name: 'Section' }),
+    ).toHaveAttribute('href', '/docs/?techdocs-preview=source#section');
+  });
+  it('dispatches per page format in a mixed publication', async () => {
+    const published: TechDocsSourceManifest = {
+      ...manifest,
+      pages: [
+        { path: 'index.md', route: '', title: 'Home', file },
+        {
+          path: 'guide.mdx',
+          route: 'guide/',
+          title: 'Guide',
+          file: mdxFile,
+          format: 'mdx',
+        },
+        {
+          path: 'notes.md',
+          route: 'notes/',
+          title: 'Notes',
+          file: notesFile,
+          format: 'markdown',
+        },
+      ],
+      nav: [
+        { title: 'Home', path: 'index.md' },
+        { title: 'Guide', path: 'guide.mdx' },
+        { title: 'Notes', path: 'notes.md' },
+      ],
+    };
+    await renderReader('source', published, '', undefined, 'external', {
+      artifacts: {
+        [mdxHash]: {
+          markdown:
+            '## Guide\n\n<Admonition title="Note">From MDX</Admonition>',
+        },
+        [notesHash]: {
+          markdown: '# Notes\n\n[Guide](guide.mdx) and `literal` text',
+        },
+      },
+    });
+    expect(await screen.findByText('Addon: index.md')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Guide' }));
+    expect(await screen.findByText('From MDX')).toBeInTheDocument();
+    expect(screen.getByText('Note')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Notes' }));
+    expect(await screen.findByText('Addon: notes.md')).toBeInTheDocument();
+    expect(screen.getByText('literal')).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Documentation navigation' }),
+      ).getByRole('link', { name: 'Guide' }),
+    ).toBeInTheDocument();
+  });
+  it('applies addon transforms to MDX pages', async () => {
+    const transform = (tree: TechDocsMarkdownNode) => {
+      const visit = (node: TechDocsMarkdownNode) => {
+        if (node.value === 'Beware of the tiger.')
+          node.value = 'Transformed body.';
+        node.children?.forEach(visit);
+      };
+      visit(tree);
+    };
+    const published: TechDocsSourceManifest = {
+      ...manifest,
+      pages: [
+        {
+          path: 'index.md',
+          route: '',
+          title: 'Home',
+          file: mdxFile,
+          format: 'mdx',
+        },
+      ],
+    };
+    await renderReader('source', published, '', undefined, 'external', {
+      artifacts: {
+        [mdxHash]: {
+          markdown:
+            '<Admonition title="Careful">Beware of the tiger.</Admonition>',
+        },
+      },
+      addons: [{ transforms: [transform] }, defaultAddon],
+    });
+    expect(await screen.findByText('Transformed body.')).toBeInTheDocument();
+    expect(screen.queryByText('Beware of the tiger.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Addon: index.md')).toBeInTheDocument();
+  });
+  it('rejects an invalid MDX page envelope with format-neutral wording', async () => {
+    const published: TechDocsSourceManifest = {
+      ...manifest,
+      pages: [
+        {
+          path: 'index.md',
+          route: '',
+          title: 'Home',
+          file: mdxFile,
+          format: 'mdx',
+        },
+      ],
+    };
+    await renderReader('source', published, '', undefined, 'external', {
+      artifacts: { [mdxHash]: { markdown: 42 } },
+    });
+    expect(
+      (await screen.findAllByText(/Invalid page artifact/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/Invalid Markdown page artifact/)).toBeNull();
+  });
+  it('refreshes once and reports a missing MDX artifact', async () => {
+    const published: TechDocsSourceManifest = {
+      ...manifest,
+      pages: [
+        {
+          path: 'index.md',
+          route: '',
+          title: 'Home',
+          file: mdxFile,
+          format: 'mdx',
+        },
+      ],
+    };
+    const fetch = await renderReader('source', published, '', url =>
+      url.endsWith(mdxFile)
+        ? ({
+            status: 404,
+            statusText: 'Not Found',
+            ok: false,
+            headers: new Headers(),
+            text: async () => '',
+          } as Response)
+        : undefined,
+    );
+    expect(
+      (await screen.findAllByText(/Request failed with status 404/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('Addon: index.md')).not.toBeInTheDocument();
+    expect(
+      fetch.mock.calls.filter(([url]) => String(url).endsWith('manifest.json')),
+    ).toHaveLength(2);
   });
 });

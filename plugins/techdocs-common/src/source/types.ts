@@ -46,12 +46,13 @@ export type TechDocsNavigation = {
   path?: string;
   children?: TechDocsNavigation[];
 };
-const navigation: z.ZodType<TechDocsNavigation> = z.lazy(() =>
-  z.object({
-    title: z.string().max(1024),
-    path: safePath.optional(),
-    children: z.array(navigation).max(10000).optional(),
-  }),
+const navigation: z.ZodType<TechDocsNavigation, TechDocsNavigation> = z.lazy(
+  () =>
+    z.object({
+      title: z.string().max(1024),
+      path: safePath.optional(),
+      children: z.array(navigation).max(10000).optional(),
+    }),
 );
 
 /** The published, data-only source format. Unknown versions must not fall back to HTML. @alpha */
@@ -76,6 +77,7 @@ export const techDocsSourceManifestSchema = z.object({
             'Expected a relative page route',
           ),
         title: z.string().max(1024),
+        format: z.enum(['markdown', 'mdx']).default('markdown'),
         file: z
           .string()
           .regex(/^_techdocs\/source\/files\/[a-f0-9]{64}\.json$/),
@@ -92,10 +94,13 @@ export const techDocsSourceManifestSchema = z.object({
       }),
     )
     .max(10000),
+  // Bound untrusted nesting before the recursive navigation schema runs.
   nav: z
-    .unknown()
+    .custom<TechDocsNavigation[]>()
     .superRefine((value, ctx) => {
-      const pending = [{ value, depth: 0 }];
+      const pending: { value: unknown; depth: number }[] = [
+        { value, depth: 0 },
+      ];
       let count = 0;
       while (pending.length) {
         const item = pending.pop()!;
@@ -117,8 +122,8 @@ export const techDocsSourceManifestSchema = z.object({
     .pipe(z.array(navigation).max(10000)),
   diagnostics: z.array(z.string().max(2048)).max(1000),
 });
-/** @alpha */
-export type TechDocsSourceManifest = z.infer<
+/** Source manifests without a page format are treated as Markdown. @alpha */
+export type TechDocsSourceManifest = z.input<
   typeof techDocsSourceManifestSchema
 >;
 

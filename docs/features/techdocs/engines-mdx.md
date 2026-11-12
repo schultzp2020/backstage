@@ -140,8 +140,9 @@ MDX builds run in the backend's own Node process, so `dockerImage`, `pullImage`
 and `pullOptions` do not apply. The engine defaults to `local` when
 `techdocs.generator.runIn` is unset. If you set it to anything else, including
 `docker`, the backend logs a warning at startup and the build fails when the
-MDX engine is selected for an entity; MkDocs and other engines are unaffected
-by installing the module.
+MDX engine is selected for an entity and static output is required; source-only
+publishing is the exception, see [Source publishing](#source-publishing).
+MkDocs and other engines are unaffected by installing the module.
 
 - TechDocs renders static HTML at build time, with a navigation sidebar,
   heading anchors and previous/next links, and writes the site stylesheet
@@ -151,15 +152,47 @@ by installing the module.
 - MkDocs plugins, `theme` settings and the rest of the `mkdocs.yml` keys have
   no effect. Components come from the engine, not from a plugin.
 
+## Source publishing
+
+The engine participates in `techdocs.migration.publishing` (see
+[Markdown source rendering](./markdown-source.md)):
+
+- `legacy` (the default): static HTML, as described above.
+- `dual`: static HTML plus a source publication of the `.md` and `.mdx` pages.
+- `source`: only a source publication; no static HTML is built, and the
+  TechDocs source reader renders the pages.
+
+In `source` mode, and for the source half of `dual` mode:
+
+- `.mdx` pages render in the reader with the built-in component set:
+  `Admonition` and `TabItem` JSX with literal attributes, fenced code blocks
+  with highlighting, and Mermaid diagrams rendered natively — the code-block
+  caveat in [Mermaid diagrams](#mermaid-diagrams) does not apply.
+- Rendering is declarative only. MDX expressions, `import` and `export`
+  statements are unsupported and ignored: they take no part in rendering or
+  search indexing, and pages containing imports or exports produce a build
+  diagnostic. No repository code executes, `mdx.components.js` is not loaded,
+  and `allowRepoComponents` has no effect; enabling it logs a warning.
+- `techdocs.generator.runIn: docker` is allowed, because no static build runs.
+  In `dual` mode the static build still runs, so `local` remains required
+  there.
+
 ## Mermaid diagrams
 
 A `mermaid` fenced block keeps the diagram source as text in the generated
 page. The TechDocs reader strips scripts from published HTML, so diagrams
 appear as code blocks in Backstage. A separate reader addon will render them.
+In source publishing mode the reader renders Mermaid diagrams natively
+instead; see [Source publishing](#source-publishing).
 
 ## Preview locally with the CLI
 
-The [TechDocs CLI](./cli.md) does not support the MDX engine yet. Entity
-annotations that name `mdx` fail in `techdocs-cli generate` and
-`techdocs-cli serve` with a list of the engines the CLI supports. Use a local
-backend to preview MDX sites until the CLI catches up.
+The [TechDocs CLI](./cli.md) supports the MDX engine for generation:
+`techdocs-cli generate --engine mdx` builds an entity whose docs use MDX, and
+entity annotations that name `mdx` are picked up automatically. The engine
+runs in the CLI's own Node process, so no binary or Docker image is needed.
+For preview, `techdocs-cli serve --publishing source` (or `dual`) renders
+`.mdx` pages in the source reader, because source preview uses the built-in
+source generator rather than the selected engine. The CLI has no HTML dev
+server for the MDX engine; to preview static HTML output, use a local
+backend.

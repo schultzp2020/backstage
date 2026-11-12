@@ -23,4 +23,6 @@ By default, expressions (`{...}`), imports, exports, and repository components a
 
 Authored Markdown and JSX `<script>` elements are omitted, and `javascript:` and `data:` anchor links are neutralized in generated output. The TechDocs reader additionally sanitizes HTML with DOMPurify. These measures do not sandbox opted-in repository components.
 
+With `techdocs.migration.publishing: source`, the generator publishes source without running repository code; `allowRepoComponents` has no effect and produces a warning when enabled. With `dual`, the source snapshot is captured before the static build, which retains the normal trust settings. The source parser discards imports, exports, expressions, and scripts. It recognizes `Admonition` (`title` and `type`), `Tabs`, `TabItem` (`label`), JSX links (`href` and `title`), images (`src`, `alt`, `title`, and `width`), and basic HTML text, heading, list, and disclosure elements. Attribute expressions are ignored. Other components contribute only their children; they are not executed. The reader supports these source artifacts when MDX source rendering is enabled.
+
 The output includes a MkDocs-compatible `search/search_index.json` for the TechDocs search collator.

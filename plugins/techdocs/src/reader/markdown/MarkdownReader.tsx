@@ -46,6 +46,7 @@ import {
 } from '@backstage/plugin-techdocs-react/alpha';
 import {
   parseTechDocsMarkdown,
+  parseTechDocsMdx,
   TechDocsMarkdownNode,
   TechDocsNavigation,
   TechDocsSourceManifest,
@@ -163,12 +164,22 @@ export default function MarkdownReader(props: {
       !('markdown' in value) ||
       typeof value.markdown !== 'string'
     )
-      throw new Error('Invalid Markdown page artifact');
-    return parseTechDocsMarkdown(
+      throw new Error('Invalid page artifact');
+    const parse =
+      page.format === 'mdx' ? parseTechDocsMdx : parseTechDocsMarkdown;
+    return parse(
       value.markdown,
       addons.flatMap(addon => addon.transforms ?? []),
     );
-  }, [fetchApi, base, page?.file, selectedRoute, addons, onMissingArtifact]);
+  }, [
+    fetchApi,
+    base,
+    page?.file,
+    page?.format,
+    selectedRoute,
+    addons,
+    onMissingArtifact,
+  ]);
   useEffect(() => {
     const update = () => {
       const selected = window.getSelection();

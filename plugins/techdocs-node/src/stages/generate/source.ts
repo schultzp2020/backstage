@@ -26,6 +26,7 @@ import {
   TechDocsNavigation,
   TechDocsSourceManifest,
   parseTechDocsMarkdown,
+  parseTechDocsMdx,
   TechDocsMarkdownTransform,
   techDocsSourceManifestSchema,
 } from '@backstage/plugin-techdocs-common/alpha';
@@ -232,14 +233,18 @@ export async function generateTechDocsSource(
       count++;
       if (stat.size > 10_000_000 || total > 100_000_000 || count > 10000)
         throw new Error('Source documentation exceeds publication limits');
-      if (/\.md$/i.test(relative)) {
+      if (/\.mdx?$/i.test(relative)) {
         if (stat.size > 1_000_000)
           throw new Error(`Markdown page exceeds 1 MB: ${relative}`);
         const markdown = await fs.readFile(full, 'utf8');
-        const parsed = parseTechDocsMarkdown(markdown, transforms);
+        const format = /\.mdx$/i.test(relative) ? 'mdx' : 'markdown';
+        const parsed =
+          format === 'mdx'
+            ? parseTechDocsMdx(markdown, transforms)
+            : parseTechDocsMarkdown(markdown, transforms);
         const route = relative
-          .replace(/(^|\/)index\.md$/i, '$1')
-          .replace(/\.md$/i, '/');
+          .replace(/(^|\/)index\.mdx?$/i, '$1')
+          .replace(/\.mdx?$/i, '/');
         if (manifest.pages.some(p => p.route === route))
           throw new Error(`Duplicate documentation route: ${route}`);
         const title = parsed.title ?? relative;
@@ -247,6 +252,7 @@ export async function generateTechDocsSource(
           path: relative,
           route,
           title,
+          format,
           file: await put({ markdown }),
         });
         search.push({ title, text: parsed.text, location: route });
@@ -256,8 +262,15 @@ export async function generateTechDocsSource(
             text: '',
             location: `${route}#${heading.id.replace(/^techdocs-/, '')}`,
           });
+        const hasImportsOrExports = /^(?:import|export)\s/m.test(markdown);
+        if (format === 'mdx' && hasImportsOrExports) {
+          manifest.diagnostics.push(
+            `MDX imports and exports are unsupported and ignored in source rendering and search indexing: ${relative}`,
+          );
+        }
         if (
-          /^import |^export |<TechDocsAddon|\{\{|!include|^\s*```(?:plantuml|graphviz)/m.test(
+          (format === 'markdown' && hasImportsOrExports) ||
+          /<TechDocsAddon|\{\{|!include|^\s*```(?:plantuml|graphviz)/m.test(
             markdown,
           )
         ) {
@@ -292,6 +305,7 @@ export async function generateTechDocsSource(
       path: 'index.md',
       route: '',
       title: manifest.title,
+      format: 'markdown',
       file: await put({ markdown }),
     });
     search.unshift({
@@ -308,7 +322,7 @@ export async function generateTechDocsSource(
       if (entry.path && !manifest.pages.some(p => p.path === entry.path)) {
         if (explicit)
           throw new Error(`Navigation references missing page: ${entry.path}`);
-        const directoryIndex = entry.path.replace(/\.md$/, '/index.md');
+        const directoryIndex = entry.path.replace(/(\.mdx?)$/i, '/index$1');
         if (manifest.pages.some(p => p.path === directoryIndex)) {
           manifest.diagnostics.push(
             `Updated migrated navigation: ${entry.path} -> ${directoryIndex}`,
@@ -346,7 +360,7 @@ export async function generateTechDocsSource(
   );
 }
 
-/** Runs the migration pipeline without exposing partial generation to a publisher. @internal */
+/** Runs the migration pipeline without exposing partial generation to a publisher. @alpha */
 export async function runTechDocsMigration(
   config: Config,
   options: GeneratorRunOptions,

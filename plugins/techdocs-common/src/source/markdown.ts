@@ -19,6 +19,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import remarkMdx from 'remark-mdx';
 import remarkDirective from 'remark-directive';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkRehype from 'remark-rehype';
@@ -96,15 +97,170 @@ export function normalizeTechDocsMarkdown(source: string): string {
   return output.join('\n');
 }
 
+type MdxNode = TechDocsMarkdownNode & {
+  attributes?: { type: string; name?: string; value?: unknown }[];
+  url?: string;
+  alt?: string;
+  title?: string;
+  depth?: number;
+};
+
+// Convert only literal, declarative JSX to the existing sanitized Markdown tree.
+function lowerMdx(node: MdxNode, depth = 0): void {
+  if (depth > 100) throw new Error('Documentation nesting exceeds 100 levels');
+  if (
+    ['mdxjsEsm', 'mdxFlowExpression', 'mdxTextExpression'].includes(node.type)
+  ) {
+    node.type = 'text';
+    node.value = '';
+    node.children = undefined;
+    return;
+  }
+  if (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') {
+    const inline = node.type === 'mdxJsxTextElement';
+    const name = node.name ?? '';
+    const literal = (key: string) => {
+      const attr = node.attributes?.find(
+        a => a.type === 'mdxJsxAttribute' && a.name === key,
+      );
+      return typeof attr?.value === 'string' ? attr.value : undefined;
+    };
+    if (name.toLowerCase() === 'script') {
+      node.type = 'text';
+      node.value = '';
+      node.children = undefined;
+      return;
+    }
+    if (/^h[1-6]$/.test(name)) {
+      node.type = 'heading';
+      node.depth = Number(name[1]);
+      if (
+        node.children?.length === 1 &&
+        node.children[0].type === 'paragraph'
+      ) {
+        node.children = node.children[0].children;
+      }
+    } else if (name === 'a') {
+      node.type = 'link';
+      node.url = literal('href') ?? '';
+      node.title = literal('title');
+    } else if (name === 'img') {
+      node.type = 'image';
+      node.url = literal('src') ?? '';
+      node.alt = literal('alt') ?? '';
+      node.title = literal('title');
+      const width = literal('width');
+      if (width !== undefined) node.data = { hProperties: { width } };
+      node.children = undefined;
+    } else {
+      const tags = [
+        'p',
+        'div',
+        'span',
+        'strong',
+        'em',
+        'del',
+        'code',
+        'blockquote',
+        'ul',
+        'ol',
+        'li',
+        'details',
+        'summary',
+        'br',
+      ];
+      let tag = inline ? 'span' : 'div';
+      if (name === 'Admonition') tag = 'aside';
+      else if (name === 'TabItem') tag = 'details';
+      else if (tags.includes(name)) tag = name;
+      const kind = literal('type') ?? 'note';
+      node.type = inline ? 'emphasis' : 'blockquote';
+      node.data = { hName: tag };
+      if (name === 'TabItem') {
+        node.data.hProperties = { className: ['techdocs-tab'] };
+      } else if (
+        name === 'Admonition' &&
+        /^(note|info|tip|warning|danger)$/.test(kind)
+      ) {
+        node.data.hProperties = { className: [`techdocs-${kind}`] };
+      }
+      let title: string | undefined;
+      if (name === 'Admonition') title = literal('title');
+      else if (name === 'TabItem') title = literal('label');
+      if (title) {
+        node.children = [
+          {
+            type: 'paragraph',
+            data: { hName: name === 'TabItem' ? 'summary' : 'strong' },
+            children: [{ type: 'text', value: title }],
+          },
+          ...(node.children ?? []),
+        ];
+      }
+    }
+  }
+  for (const child of node.children ?? [])
+    lowerMdx(child as MdxNode, depth + 1);
+
+  // JSX text headings can appear inside a paragraph; split around them so
+  // the resulting HTML never nests a heading inside a paragraph.
+  node.children = node.children?.flatMap(child => {
+    if (
+      child.type !== 'paragraph' ||
+      !child.children?.some(part => part.type === 'heading')
+    )
+      return [child];
+    const result: TechDocsMarkdownNode[] = [];
+    let inline: TechDocsMarkdownNode[] = [];
+    const flush = () => {
+      if (inline.length) result.push({ ...child, children: inline });
+      inline = [];
+    };
+    for (const part of child.children) {
+      if (part.type === 'heading') {
+        flush();
+        result.push(part);
+      } else {
+        inline.push(part);
+      }
+    }
+    flush();
+    return result;
+  });
+}
+
 /** Parses untrusted Markdown into a sanitized tree, with matching headings for search. @alpha */
 export function parseTechDocsMarkdown(
   source: string,
   transforms: TechDocsMarkdownTransform[] = [],
 ) {
+  return parseSource(source, transforms, false);
+}
+
+/**
+ * Parses declarative MDX without evaluating JavaScript. Literal Admonition titles,
+ * TabItem labels, link href/title and image src/alt/title/width attributes are kept;
+ * expressions, imports and script elements are discarded. Returns the same
+ * sanitized tree and deterministic heading IDs as Markdown parsing.
+ * @alpha
+ */
+export function parseTechDocsMdx(
+  source: string,
+  transforms: TechDocsMarkdownTransform[] = [],
+) {
+  return parseSource(source, transforms, true);
+}
+
+function parseSource(
+  source: string,
+  transforms: TechDocsMarkdownTransform[],
+  mdx: boolean,
+) {
   if (source.length > 1_000_000)
     throw new Error('Documentation page exceeds the 1 MB limit');
-  const processor = unified()
-    .use(remarkParse)
+  const processor = unified().use(remarkParse);
+  if (mdx) processor.use(remarkMdx);
+  processor
     .use(remarkGfm)
     .use(remarkMath)
     .use(remarkDirective)
@@ -170,6 +326,7 @@ export function parseTechDocsMarkdown(
         if (node.type === 'yaml') node.value = '';
         for (const child of node.children ?? []) visit(child, depth + 1);
       };
+      if (mdx) lowerMdx(tree as MdxNode);
       visit(tree as TechDocsMarkdownNode, 0);
       for (const transform of transforms)
         transform(tree as TechDocsMarkdownNode);

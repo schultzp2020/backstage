@@ -44,4 +44,5 @@ export function createDockerContainerRunner(): TechDocsContainerRunner {
 export {
   migrateTechDocsConfig,
   generateTechDocsSource,
+  runTechDocsMigration,
 } from './stages/generate/source';

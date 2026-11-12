@@ -11,10 +11,14 @@ data: it does not run Python plugins, macros, JavaScript, or executable examples
 
 For backend builds, set `techdocs.migration.publishing` to `dual` to publish HTML
 and source together, or `source` to skip MkDocs. The default is `legacy`.
-Source publication is implemented by the built-in MkDocs generator; other
-engines, including Zensical, do not publish source in these modes. With a
-non-MkDocs engine, enabling either mode can also cause repeated backend builds
-because its metadata does not record the configured publishing mode.
+Source publication is implemented by the built-in MkDocs generator and the
+[MDX engine](./engines-mdx.md); other engines, including Zensical, do not
+publish source in these modes. `.mdx` pages are published alongside `.md` and
+rendered by the source reader with the built-in component set — admonitions,
+tabs, highlighted code, and Mermaid diagrams — from literal JSX attributes;
+MDX expressions and imports are ignored. With an engine that does not publish
+source, such as Zensical, enabling either mode can also cause repeated backend
+builds because its metadata does not record the configured publishing mode.
 
 For CI builds using MkDocs, run `techdocs-cli generate --publishing dual` (or
 `source`), then publish the complete output directory with the existing `techdocs-cli publish`

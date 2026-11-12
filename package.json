@@ -113,7 +113,8 @@
     "GendocuPublicApis": "npm:gendocu-public-apis@^1.0.0",
     "ast-types@npm:^0.13.4": "0.16.3",
     "csstype@npm:^3.0.2": "3.0.9",
-    "hast-util-raw@npm:^9.0.0": "9.1.0"
+    "hast-util-raw@npm:^9.0.0": "9.1.0",
+    "markdown-table@npm:^3.0.0": "3.0.4"
   },
   "dependencies": {
     "@backstage/errors": "workspace:^",
@@ -203,6 +204,7 @@
     "@types/unist@npm:*": "Older unified packages require unist 2 types, but their wildcard dependencies otherwise resolve to unist 3 and fail declaration compilation.",
     "ast-types@npm:^0.13.4": "Some transitive dependencies request ast-types 0.13.x, which predates the TypeScript 5.4 isolatedModules compatibility fix released in ast-types 0.16.2.",
     "csstype@npm:^3.0.2": "Material UI v4 types typography font weights through React CSS types while its styling API uses csstype 2.x. csstype 3.0.10 widened numeric CSS properties to include arbitrary strings, making those types incompatible.",
-    "hast-util-raw@npm:^9.0.0": "Version 9.2.0 with parse5 8 fails to parse TechDocs Markdown with flushCharacters is not a function."
+    "hast-util-raw@npm:^9.0.0": "Version 9.2.0 with parse5 8 fails to parse TechDocs Markdown with flushCharacters is not a function.",
+    "markdown-table@npm:^3.0.0": "mdast-util-gfm-table 2 imports the Options type, which markdown-table 3.0.1 does not export."
   }
 }

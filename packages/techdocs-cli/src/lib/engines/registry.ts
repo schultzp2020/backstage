@@ -19,10 +19,12 @@ import type { EngineSource } from '../catalogEntity';
 import { EngineConfig } from './types';
 import { mkdocsConfig } from './mkdocs';
 import { zensicalConfig } from './zensical';
+import { mdxConfig } from './mdx';
 
 const engineConfigs: Record<string, EngineConfig> = {
   mkdocs: mkdocsConfig,
   zensical: zensicalConfig,
+  mdx: mdxConfig,
 };
 
 export function getEngineConfig(

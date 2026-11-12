@@ -17,6 +17,7 @@
 import { ConfigReader } from '@backstage/config';
 import { TechdocsGenerator } from '@backstage/plugin-techdocs-node';
 import { TechdocsZensicalGenerator } from '@internal/techdocs-zensical';
+import { TechdocsMdxGenerator } from '@internal/techdocs-mdx';
 import { getEngineConfig } from './registry';
 
 describe('getEngineConfig', () => {
@@ -87,19 +88,19 @@ describe('getEngineConfig', () => {
 
   it('should throw for unknown engine', () => {
     expect(() => getEngineConfig('unknown')).toThrow(
-      'Engine "unknown" (default) is not supported by techdocs-cli. Supported engines: mkdocs, zensical.',
+      'Engine "unknown" (default) is not supported by techdocs-cli. Supported engines: mkdocs, zensical, mdx.',
     );
   });
 
   it('names the --engine flag as the source', () => {
     expect(() => getEngineConfig('hugo', 'flag')).toThrow(
-      'Engine "hugo" (from --engine) is not supported by techdocs-cli. Supported engines: mkdocs, zensical.',
+      'Engine "hugo" (from --engine) is not supported by techdocs-cli. Supported engines: mkdocs, zensical, mdx.',
     );
   });
 
   it('names the annotation as the source and suggests --engine', () => {
     expect(() => getEngineConfig('hugo', 'annotation')).toThrow(
-      'Engine "hugo" (from the backstage.io/techdocs-engine annotation in catalog-info.yaml) is not supported by techdocs-cli. Supported engines: mkdocs, zensical. Pass --engine to override.',
+      'Engine "hugo" (from the backstage.io/techdocs-engine annotation in catalog-info.yaml) is not supported by techdocs-cli. Supported engines: mkdocs, zensical, mdx. Pass --engine to override.',
     );
   });
 
@@ -159,6 +160,19 @@ describe('getEngineConfig', () => {
     });
   });
 
+  describe('mdx', () => {
+    const config = getEngineConfig('mdx');
+
+    it('has no binary or image', () => {
+      expect(config.binary).toBe('in-process');
+      expect(config.defaultImage).toBe('');
+    });
+
+    it('refuses HTML preview with publishing guidance', () => {
+      expect(() => config.serveArgs('8000', {})).toThrow(/--publishing source/);
+    });
+  });
+
   describe('createGenerator', () => {
     const logger = {
       info: jest.fn(),
@@ -178,6 +192,14 @@ describe('getEngineConfig', () => {
         { logger },
       );
       expect(generator).toBeInstanceOf(TechdocsZensicalGenerator);
+    });
+
+    it('creates the MDX generator for mdx', () => {
+      const generator = getEngineConfig('mdx').createGenerator!(
+        new ConfigReader({}),
+        { logger },
+      );
+      expect(generator).toBeInstanceOf(TechdocsMdxGenerator);
     });
   });
 });

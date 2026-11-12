@@ -14,6 +14,7 @@ switching engines does not require restructuring your documentation.
 | ---------- | ---------------------------------------------------- | ------------ |
 | `mkdocs`   | Built into `@backstage/plugin-techdocs-backend`      | Default      |
 | `zensical` | `@backstage/plugin-techdocs-backend-module-zensical` | Experimental |
+| `mdx`      | `@backstage/plugin-techdocs-backend-module-mdx`      | Experimental |
 
 The `mkdocs` engine runs [MkDocs](https://www.mkdocs.org/) with the
 [`mkdocs-techdocs-core`](https://github.com/backstage/mkdocs-techdocs-core)
@@ -21,6 +22,10 @@ plugin. TechDocs has always used it, and it stays the default.
 
 The `zensical` engine runs [Zensical](https://zensical.org), the successor to
 Material for MkDocs. To set it up, see [Zensical Engine](./engines-zensical.md).
+
+The `mdx` engine compiles documentation with
+[MDX](https://mdxjs.com) inside the backend's Node process. To set it up, see
+[MDX Engine](./engines-mdx.md).
 
 ## How an engine is chosen
 

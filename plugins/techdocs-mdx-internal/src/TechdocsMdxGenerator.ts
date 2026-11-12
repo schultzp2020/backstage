@@ -26,6 +26,7 @@ import {
   createOrUpdateMetadata,
   MKDOCS_SCHEMA,
   patchIndexPreBuild,
+  runTechDocsMigration,
   sanitizeMkdocsYml,
   storeEtagMetadata,
   validateInputDirectory,
@@ -131,6 +132,7 @@ function rejectRepoCode() {
 
 /** Generates static TechDocs pages from MDX. @public */
 export class TechdocsMdxGenerator implements GeneratorBase {
+  private readonly config: Config;
   private readonly runIn: string;
   private readonly allowRepoComponents: boolean;
   private readonly additionalKeys?: string[];
@@ -139,15 +141,19 @@ export class TechdocsMdxGenerator implements GeneratorBase {
 
   static fromConfig(config: Config, options: GeneratorOptions) {
     const generator = new TechdocsMdxGenerator(config);
-    if (generator.runIn !== 'local') {
+    if (
+      generator.runIn !== 'local' &&
+      config.getOptionalString('techdocs.migration.publishing') !== 'source'
+    ) {
       options.logger.warn(
-        `techdocs.generator.runIn is '${generator.runIn}'; the MDX engine only supports 'local', so MDX builds will fail.`,
+        `techdocs.generator.runIn is '${generator.runIn}'; the MDX engine only supports 'local' for static output, so MDX builds will fail.`,
       );
     }
     return generator;
   }
 
   constructor(config: Config) {
+    this.config = config;
     this.runIn =
       config.getOptionalString('techdocs.generator.runIn') ?? 'local';
     this.allowRepoComponents =
@@ -166,6 +172,21 @@ export class TechdocsMdxGenerator implements GeneratorBase {
   }
 
   async run(options: GeneratorRunOptions): Promise<void> {
+    if (
+      this.allowRepoComponents &&
+      this.config.getOptionalString('techdocs.migration.publishing') ===
+        'source'
+    ) {
+      options.logger.warn(
+        'techdocs.generator.mdx.allowRepoComponents has no effect in source publishing mode; repository code is not executed.',
+      );
+    }
+    await runTechDocsMigration(this.config, options, () =>
+      this.runLegacy(options),
+    );
+  }
+
+  private async runLegacy(options: GeneratorRunOptions): Promise<void> {
     if (this.runIn !== 'local') {
       throw new Error(
         `Invalid techdocs.generator.runIn value '${this.runIn}': the MDX engine only supports 'local'.`,

@@ -20,6 +20,17 @@ export function parseTechDocsMarkdown(
   title: string;
 };
 
+// @alpha
+export function parseTechDocsMdx(
+  source: string,
+  transforms?: TechDocsMarkdownTransform[],
+): {
+  tree: TechDocsMarkdownNode;
+  headings: TechDocsHeading[];
+  text: string;
+  title: string;
+};
+
 // @alpha (undocumented)
 export function selectTechDocsRenderer(
   policy: TechDocsRenderingMode,
@@ -90,8 +101,8 @@ export type TechDocsRenderingMode =
   | 'prefer-source'
   | 'source';
 
-// @alpha (undocumented)
-export type TechDocsSourceManifest = z.infer<
+// @alpha
+export type TechDocsSourceManifest = z.input<
   typeof techDocsSourceManifestSchema
 >;
 
@@ -109,6 +120,12 @@ export const techDocsSourceManifestSchema: z.ZodObject<
           path: z.ZodString;
           route: z.ZodString;
           title: z.ZodString;
+          format: z.ZodDefault<
+            z.ZodEnum<{
+              markdown: 'markdown';
+              mdx: 'mdx';
+            }>
+          >;
           file: z.ZodString;
         },
         z.core.$strip
@@ -124,12 +141,12 @@ export const techDocsSourceManifestSchema: z.ZodObject<
       >
     >;
     nav: z.ZodPipe<
-      z.ZodUnknown,
+      z.ZodCustom<TechDocsNavigation[], TechDocsNavigation[]>,
       z.ZodArray<
         z.ZodType<
           TechDocsNavigation,
-          unknown,
-          z.core.$ZodTypeInternals<TechDocsNavigation, unknown>
+          TechDocsNavigation,
+          z.core.$ZodTypeInternals<TechDocsNavigation, TechDocsNavigation>
         >
       >
     >;
