@@ -89,7 +89,7 @@ const _default: OverridableFrontendPlugin<
     'api:techdocs/markdown-addons': OverridableExtensionDefinition<{
       config: {};
       configInput: {};
-      output: ExtensionDataRef<AnyApiFactory, 'core.api.factory', {}>;
+      output: ExtensionDataRef<ApiFactory, 'core.api.factory', {}>;
       inputs: {
         addons: ExtensionInput<
           ConfigurableExtensionDataRef<
@@ -112,7 +112,7 @@ const _default: OverridableFrontendPlugin<
         TDeps extends { [name in string]: unknown },
       >(
         params: ApiFactory<TApi, TImpl, TDeps>,
-      ) => ExtensionBlueprintParams<AnyApiFactory>;
+      ) => ExtensionBlueprintParams<ApiFactory>;
     }>;
     'api:techdocs/storage': OverridableExtensionDefinition<{
       kind: 'api';
