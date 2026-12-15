@@ -15,7 +15,13 @@
  */
 
 import fs from 'node:fs';
-import { dirname, resolve as resolvePath } from 'node:path';
+import {
+  dirname,
+  posix,
+  relative,
+  resolve as resolvePath,
+  sep,
+} from 'node:path';
 
 /**
  * A function that takes a set of path fragments and resolves them into a
@@ -44,6 +50,13 @@ export type TargetPaths = {
 
   /** Resolve a path relative to the target repo root. */
   resolveRoot: ResolveFunc;
+
+  /**
+   * Convert an absolute directory path to the form that CLIs use for
+   * repository-relative arguments: relative to the target repo root, with
+   * forward slashes on every platform.
+   */
+  relativeRoot: (dir: string) => string;
 };
 
 /**
@@ -215,6 +228,16 @@ class OwnPathsImpl implements OwnPaths {
   };
 }
 
+/**
+ * Converts a directory to a root-relative posix path: relative to the
+ * repository root, with forward slashes on every platform.
+ *
+ * @public
+ */
+export function relativeRootPath(rootDir: string, dir: string): string {
+  return relative(rootDir, dir).split(sep).join(posix.sep);
+}
+
 // Used by the test utility in testUtils.ts to override targetPaths
 export let targetPathsOverride: TargetPaths | undefined;
 
@@ -282,6 +305,13 @@ class TargetPathsImpl implements TargetPaths {
       return targetPathsOverride.resolveRoot(...paths);
     }
     return resolvePath(this.rootDir, ...paths);
+  };
+
+  relativeRoot = (dir: string): string => {
+    if (targetPathsOverride) {
+      return targetPathsOverride.relativeRoot(dir);
+    }
+    return relativeRootPath(this.rootDir, dir);
   };
 }
 

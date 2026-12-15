@@ -15,7 +15,7 @@
  */
 
 import { resolve as resolvePath } from 'node:path';
-import { setTargetPathsOverride } from './paths';
+import { relativeRootPath, setTargetPathsOverride } from './paths';
 
 /**
  * Options for {@link overrideTargetPaths}.
@@ -68,6 +68,7 @@ export function overrideTargetPaths(
     rootDir,
     resolve: (...paths: string[]) => resolvePath(dir, ...paths),
     resolveRoot: (...paths: string[]) => resolvePath(rootDir, ...paths),
+    relativeRoot: (targetDir: string) => relativeRootPath(rootDir, targetDir),
   });
 
   return {
