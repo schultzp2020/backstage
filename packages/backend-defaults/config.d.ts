@@ -1220,6 +1220,42 @@ export interface Config {
       maxAge?: number;
       preflightContinue?: boolean;
       optionsSuccessStatus?: number;
+
+      /**
+       * Skip CORS processing for requests without an `Origin` header.
+       *
+       * This can reduce overhead for server-to-server and same-origin
+       * requests. Requests with an `Origin` header, and all `OPTIONS`
+       * requests, still use the configured CORS behavior.
+       *
+       * Defaults to false.
+       */
+      skipWithoutOrigin?: boolean;
+    };
+
+    /**
+     * Options for response compression.
+     */
+    compression?: {
+      /**
+       * Skip compression middleware for requests without an
+       * `Accept-Encoding` header.
+       *
+       * Defaults to false.
+       */
+      skipWithoutAcceptEncoding?: boolean;
+    };
+
+    /**
+     * Options for logging incoming requests.
+     */
+    requestLogging?: {
+      /**
+       * Request paths for which request logging is disabled.
+       *
+       * Paths are matched exactly, without the query string.
+       */
+      excludePaths?: string[];
     };
 
     /**
@@ -1336,6 +1372,17 @@ export interface Config {
      * Options to configure the default RootLoggerService.
      */
     logger?: {
+      /**
+       * Selects the JSON serialization strategy for log entries.
+       *
+       * The `fast` strategy uses `JSON.stringify` for incoming request logs,
+       * falling back to the stable serializer for circular references. It does
+       * not preserve the stable serializer's deterministic key ordering.
+       *
+       * Defaults to `stable`.
+       */
+      format?: 'stable' | 'fast';
+
       /**
        * Configures the global log level for messages.
        *

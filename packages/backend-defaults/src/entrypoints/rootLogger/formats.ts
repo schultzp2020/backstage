@@ -33,11 +33,29 @@ export function stringifyLogValue(value: unknown): string | undefined {
   }
 }
 
-export function jsonFormat(): LoggerFormat {
+export interface JsonFormatOptions {
+  /**
+   * Use JSON.stringify for incoming request logs, falling back to the stable
+   * serializer when a value cannot be serialized.
+   */
+  fastRequestLogs?: boolean;
+}
+
+export function jsonFormat(options?: JsonFormatOptions): LoggerFormat {
   return {
     transform(info) {
       info.timestamp ??= new Date().toISOString();
-      info[MESSAGE] = stringifyLogValue(info);
+      if (options?.fastRequestLogs && info.type === 'incomingRequest') {
+        try {
+          info[MESSAGE] = JSON.stringify(info, (_key, item) =>
+            typeof item === 'bigint' ? String(item) : item,
+          );
+        } catch {
+          info[MESSAGE] = stringifyLogValue(info);
+        }
+      } else {
+        info[MESSAGE] = stringifyLogValue(info);
+      }
       return info;
     },
   };

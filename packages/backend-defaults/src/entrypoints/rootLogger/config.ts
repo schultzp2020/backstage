@@ -25,6 +25,9 @@ export const getRootLoggerConfig = (
   config: RootConfigService,
 ): RootLoggerConfig => {
   const level = config.getOptionalString('backend.logger.level');
+  const format = config.getOptionalString('backend.logger.format') as
+    | RootLoggerConfig['format']
+    | undefined;
   const meta = config
     .getOptionalConfig('backend.logger.meta')
     ?.get<JsonObject>();
@@ -57,6 +60,7 @@ export const getRootLoggerConfig = (
   return {
     meta,
     level,
+    format,
     overrides,
     redactAllowlist,
   };

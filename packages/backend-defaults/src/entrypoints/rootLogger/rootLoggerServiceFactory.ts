@@ -21,6 +21,7 @@ import {
 import { createConfigSecretEnumerator } from '../rootConfig/createConfigSecretEnumerator';
 import { DefaultRootLoggerService } from './DefaultRootLoggerService';
 import { getRootLoggerConfig } from './config';
+import { jsonFormat } from './formats';
 
 /**
  * Root-level logging.
@@ -45,6 +46,10 @@ export const rootLoggerServiceFactory = createServiceFactory({
         ...rootLoggerConfig.meta,
       },
       level: rootLoggerConfig.level,
+      format:
+        rootLoggerConfig.format === 'fast'
+          ? jsonFormat({ fastRequestLogs: true })
+          : undefined,
     });
 
     const secretEnumerator = await createConfigSecretEnumerator({ logger });

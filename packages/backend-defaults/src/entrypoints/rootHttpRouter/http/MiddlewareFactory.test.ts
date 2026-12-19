@@ -28,6 +28,7 @@ import createError from 'http-errors';
 import request from 'supertest';
 import { MiddlewareFactory } from './MiddlewareFactory';
 import { mockServices } from '@backstage/backend-test-utils';
+import { JsonObject } from '@backstage/types';
 
 jest.useFakeTimers({ now: new Date('2024-11-20T00:00:00Z') });
 
@@ -288,6 +289,99 @@ describe('MiddlewareFactory', () => {
           contentLength: 11,
         },
       );
+    });
+
+    describe('fast paths', () => {
+      beforeEach(() => {
+        jest.useRealTimers();
+      });
+
+      const createMiddleware = (data: JsonObject) =>
+        MiddlewareFactory.create({
+          logger,
+          config: mockServices.rootConfig({ data }),
+        });
+
+      it('skips compression without Accept-Encoding when enabled', async () => {
+        const app = express();
+        let originalWrite: unknown;
+        app.use((req, res, next) => {
+          delete req.headers['accept-encoding'];
+          originalWrite = res.write;
+          next();
+        });
+        app.use(
+          createMiddleware({
+            backend: { compression: { skipWithoutAcceptEncoding: true } },
+          }).compression(),
+        );
+        app.get('/', (_req, res) => {
+          expect(res.write).toBe(originalWrite);
+          res.send('ok');
+        });
+
+        await request(app).get('/').expect(200);
+      });
+
+      it('keeps compression wrapping by default', async () => {
+        const app = express();
+        let originalWrite: unknown;
+        app.use((_req, res, next) => {
+          originalWrite = res.write;
+          next();
+        });
+        app.use(createMiddleware({}).compression());
+        app.get('/', (_req, res) => {
+          expect(res.write).not.toBe(originalWrite);
+          res.send('ok');
+        });
+
+        await request(app).get('/').expect(200);
+      });
+
+      it('skips CORS without Origin when enabled', async () => {
+        const app = express();
+        app.use(
+          createMiddleware({
+            backend: { cors: { skipWithoutOrigin: true } },
+          }).cors(),
+        );
+        app.get('/', (_req, res) => res.send('ok'));
+
+        const response = await request(app).get('/').expect(200);
+        expect(response.header['access-control-allow-origin']).toBeUndefined();
+      });
+
+      it('still handles OPTIONS requests without Origin', async () => {
+        const app = express();
+        app.use(
+          createMiddleware({
+            backend: { cors: { skipWithoutOrigin: true } },
+          }).cors(),
+        );
+
+        const response = await request(app).options('/').expect(204);
+        expect(response.header['access-control-allow-origin']).toBe('*');
+      });
+
+      it('skips logging for excluded paths', async () => {
+        const app = express();
+        app.use(
+          createMiddleware({
+            backend: {
+              requestLogging: { excludePaths: ['/healthcheck'] },
+            },
+          }).logging(),
+        );
+        app.get('/healthcheck', (_req, res) => res.send('ok'));
+        app.get('/', (_req, res) => res.send('ok'));
+
+        await request(app).get('/healthcheck').expect(200);
+        expect(logger.info).not.toHaveBeenCalled();
+
+        await request(app).get('/').expect(200);
+        expect(logger.info).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

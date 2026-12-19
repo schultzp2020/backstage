@@ -62,6 +62,7 @@ export type LoggerLevelOverride = {
 
 export type RootLoggerConfig = {
   level?: string;
+  format?: 'stable' | 'fast';
   meta?: JsonObject;
   overrides?: LoggerLevelOverride[];
   redactAllowlist?: string[];

@@ -14,7 +14,69 @@
  * limitations under the License.
  */
 
-import { stringifyLogValue } from './formats';
+import { jsonFormat, MESSAGE, stringifyLogValue } from './formats';
+import { LoggerInfo } from './types';
+
+describe('jsonFormat', () => {
+  it('uses the stable serializer by default', () => {
+    const info = {
+      level: 'info',
+      message: 'request',
+      type: 'incomingRequest',
+      b: 2,
+      a: 1,
+    };
+    const result = jsonFormat().transform(info) as LoggerInfo;
+    const encoded = JSON.parse(result[MESSAGE] as string);
+
+    expect(Object.keys(encoded)).toEqual(Object.keys(encoded).sort());
+  });
+
+  it('uses JSON.stringify for incoming requests in fast mode', () => {
+    const info = {
+      level: 'info',
+      message: 'request',
+      type: 'incomingRequest',
+      b: 2,
+      a: 1,
+    };
+    const result = jsonFormat({ fastRequestLogs: true }).transform(
+      info,
+    ) as LoggerInfo;
+    const encoded = JSON.parse(result[MESSAGE] as string);
+
+    expect(encoded).toMatchObject({
+      level: 'info',
+      message: 'request',
+      type: 'incomingRequest',
+      b: 2,
+      a: 1,
+    });
+    expect(Object.keys(encoded)).toEqual([
+      'level',
+      'message',
+      'type',
+      'b',
+      'a',
+      'timestamp',
+    ]);
+  });
+
+  it('falls back to stable serialization for circular request logs', () => {
+    const info: LoggerInfo = {
+      level: 'info',
+      message: 'request',
+      type: 'incomingRequest',
+    };
+    info.self = info;
+
+    const result = jsonFormat({ fastRequestLogs: true }).transform(
+      info,
+    ) as LoggerInfo;
+
+    expect(result[MESSAGE]).toContain('"self":"[Circular]"');
+  });
+});
 
 describe('stringifyLogValue', () => {
   it('escapes strings and handles primitives, omitted properties and array holes', () => {

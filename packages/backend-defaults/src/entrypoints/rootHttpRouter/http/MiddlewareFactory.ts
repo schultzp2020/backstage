@@ -160,7 +160,22 @@ export class MiddlewareFactory {
    * that traverse through the middleware.
    */
   compression(): RequestHandler {
-    return compression();
+    const middleware = compression();
+    const skipWithoutAcceptEncoding = this.#config.getOptionalBoolean(
+      'backend.compression.skipWithoutAcceptEncoding',
+    );
+
+    if (!skipWithoutAcceptEncoding) {
+      return middleware;
+    }
+
+    return (req: Request, res: Response, next: NextFunction) => {
+      if (req.headers['accept-encoding'] === undefined) {
+        next();
+        return;
+      }
+      middleware(req, res, next);
+    };
   }
 
   /**
@@ -176,7 +191,18 @@ export class MiddlewareFactory {
    */
   logging(): RequestHandler {
     const logger = this.#logger;
+    const excludedPaths = new Set(
+      this.#config.getOptionalStringArray(
+        'backend.requestLogging.excludePaths',
+      ) ?? [],
+    );
+
     return (req: Request, res: Response, next: NextFunction) => {
+      if (excludedPaths.has(req.path)) {
+        next();
+        return;
+      }
+
       res.on('finish', () => {
         const meta = getLogMeta(req, res);
         logger.info(
@@ -224,7 +250,24 @@ export class MiddlewareFactory {
    * @returns An Express request handler
    */
   cors(): RequestHandler {
-    return cors(readCorsOptions(this.#config.getOptionalConfig('backend')));
+    const middleware = cors(
+      readCorsOptions(this.#config.getOptionalConfig('backend')),
+    );
+    const skipWithoutOrigin = this.#config.getOptionalBoolean(
+      'backend.cors.skipWithoutOrigin',
+    );
+
+    if (!skipWithoutOrigin) {
+      return middleware;
+    }
+
+    return (req: Request, res: Response, next: NextFunction) => {
+      if (req.headers.origin === undefined && req.method !== 'OPTIONS') {
+        next();
+        return;
+      }
+      middleware(req, res, next);
+    };
   }
 
   /**

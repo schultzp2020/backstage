@@ -33,16 +33,30 @@ export type CommonJSModuleLoaderOptions = {
   ) => string | undefined;
 };
 
+type NodeModuleInternals = {
+  globalPaths: string[];
+  _nodeModulePaths(from: string): string[];
+  _resolveFilename(
+    request: string,
+    mod: NodeModule,
+    isMain: boolean,
+    options?: { paths?: string[] },
+  ): string;
+  prototype: {
+    require(id: string): unknown;
+  };
+};
+
 /**
  * @public
  */
 export class CommonJSModuleLoader implements ModuleLoader {
-  private module: any;
+  private module: NodeModuleInternals;
   public readonly options: CommonJSModuleLoaderOptions;
 
   constructor(options: CommonJSModuleLoaderOptions) {
     this.options = options;
-    this.module = require('node:module');
+    this.module = require('node:module') as NodeModuleInternals;
   }
 
   async bootstrap(
@@ -121,8 +135,8 @@ export class CommonJSModuleLoader implements ModuleLoader {
       request: string,
       mod: NodeModule,
       _: boolean,
-      options: any,
-    ): any => {
+      options?: { paths?: string[] },
+    ): string => {
       // Is this a `resolvePackagePath` call from `@backstage/backend-plugin-api`?
       // This covers both the host application's copy and a bundled copy living
       // inside a dynamic plugin's own node_modules.
