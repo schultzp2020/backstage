@@ -110,6 +110,8 @@ export interface DynamicPluginManagerOptions {
   // (undocumented)
   moduleLoader?: ModuleLoader;
   // (undocumented)
+  moduleLoaderClass?: new (logger: LoggerService) => ModuleLoader;
+  // (undocumented)
   preferAlpha?: boolean;
 }
 
@@ -127,6 +129,8 @@ export interface DynamicPluginProvider
 export interface DynamicPluginsFactoryOptions {
   // (undocumented)
   moduleLoader?(logger: LoggerService): ModuleLoader | Promise<ModuleLoader>;
+  // (undocumented)
+  moduleLoaderClass?: new (logger: LoggerService) => ModuleLoader;
 }
 
 // @public @deprecated (undocumented)

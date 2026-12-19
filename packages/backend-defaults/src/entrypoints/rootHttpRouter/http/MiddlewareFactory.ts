@@ -56,6 +56,14 @@ type LogMeta = {
   referrer?: string;
 };
 
+function sendJson(res: Response, status: number, body: unknown) {
+  const json = JSON.stringify(body) ?? '';
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Length', Buffer.byteLength(json));
+  res.end(json);
+}
+
 function getLogMeta(req: Request, res: Response): LogMeta {
   const referrer = req.headers.referer ?? req.headers.referrer;
   const userAgent = req.headers['user-agent'];
@@ -365,7 +373,7 @@ export class MiddlewareFactory {
         response: { statusCode },
       };
 
-      res.status(statusCode).json(body);
+      sendJson(res, statusCode, body);
     };
   }
 }

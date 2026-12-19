@@ -48,6 +48,7 @@ export interface DynamicPluginManagerOptions {
   logger: LoggerService;
   preferAlpha?: boolean;
   moduleLoader?: ModuleLoader;
+  moduleLoaderClass?: new (logger: LoggerService) => ModuleLoader;
 }
 
 /**
@@ -78,9 +79,12 @@ export class DynamicPluginManager implements DynamicPluginProvider {
     });
     const scannedPlugins = (await scanner.scanRoot()).packages;
     await scanner.trackChanges();
+    const ModuleLoaderClass = options.moduleLoaderClass;
     const moduleLoader =
-      options.moduleLoader ||
-      new CommonJSModuleLoader({ logger: options.logger });
+      options.moduleLoader ??
+      (ModuleLoaderClass
+        ? new ModuleLoaderClass(options.logger)
+        : new CommonJSModuleLoader({ logger: options.logger }));
     const manager = new DynamicPluginManager(
       options.logger,
       scannedPlugins,
@@ -286,6 +290,7 @@ export const dynamicPluginsServiceRef = createServiceRef<DynamicPluginProvider>(
  */
 export interface DynamicPluginsFactoryOptions {
   moduleLoader?(logger: LoggerService): ModuleLoader | Promise<ModuleLoader>;
+  moduleLoaderClass?: new (logger: LoggerService) => ModuleLoader;
 }
 
 /**
@@ -307,6 +312,7 @@ export const dynamicPluginsServiceFactoryWithOptions = (
         logger,
         preferAlpha: true,
         moduleLoader: await options?.moduleLoader?.(logger),
+        moduleLoaderClass: options?.moduleLoaderClass,
       });
     },
   });

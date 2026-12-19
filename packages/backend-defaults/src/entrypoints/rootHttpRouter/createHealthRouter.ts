@@ -23,6 +23,14 @@ import { Request, Response } from 'express';
 
 const HEADER_CONFIG_KEY = 'backend.health.headers';
 
+function sendJson(response: Response, status: number, payload: unknown) {
+  const body = JSON.stringify(payload) ?? '';
+  response.statusCode = status;
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.setHeader('Content-Length', Buffer.byteLength(body));
+  response.end(body);
+}
+
 /**
  * @public
  */
@@ -58,7 +66,7 @@ export function createHealthRouter(options: {
       if (headers) {
         response.setHeaders(headers);
       }
-      response.status(status).json(payload);
+      sendJson(response, status, payload);
     },
   );
 
@@ -69,7 +77,7 @@ export function createHealthRouter(options: {
       if (headers) {
         response.setHeaders(headers);
       }
-      response.status(status).json(payload);
+      sendJson(response, status, payload);
     },
   );
 
