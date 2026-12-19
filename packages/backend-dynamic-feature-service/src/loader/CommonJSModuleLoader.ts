@@ -269,10 +269,16 @@ function getHostNodeModulesPaths(
       dirs.push(dir);
     }
   }
+  // The lookup chain of this module. `module` is unavailable when this file
+  // is loaded as an ES module, so fall back to resolving from the current
+  // working directory.
+  const currentModulePaths =
+    typeof module !== 'undefined' && module.paths
+      ? module.paths
+      : require.resolve.paths(process.cwd()) ?? [];
   const paths = new Set([
     ...dirs.flatMap(dir => nodeModulePaths(dir)),
-    // The lookup chain of this module
-    ...(module.paths ?? []),
+    ...currentModulePaths,
   ]);
   return Array.from(paths).filter(p => {
     // Real paths cannot be resolved for directories that cannot be read

@@ -61,9 +61,14 @@ export class DynamicPluginManager implements DynamicPluginProvider {
     // Backstage installation, while shared modules are resolved from the
     // node_modules at the root of the workspace.
     /* eslint-disable-next-line no-restricted-syntax */
-    const installationRoot = targetPaths.installationRootDir;
+    // `installationRootDir` and `workspaceRootDir` are the current names;
+    // older installed versions of `@backstage/cli-common` expose `rootDir`.
+    const installationRoot =
+      targetPaths.installationRootDir ?? targetPaths.rootDir;
+    // Installed applications do not have a separate workspace root. Fall back
+    // to the installation root instead of passing undefined into path APIs.
     /* eslint-disable-next-line no-restricted-syntax */
-    const workspaceRoot = targetPaths.workspaceRootDir;
+    const workspaceRoot = targetPaths.workspaceRootDir ?? installationRoot;
     const scanner = PluginScanner.create({
       config: options.config,
       logger: options.logger,
